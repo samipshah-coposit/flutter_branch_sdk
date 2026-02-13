@@ -196,30 +196,28 @@ public class FlutterBranchSdkPlugin: NSObject, FlutterPlugin, FlutterStreamHandl
         willConnectTo session: UISceneSession,
         options connectionOptions: UIScene.ConnectionOptions?
     ) -> Bool {
-        LogUtils.debug(message: "Scene willConnectTo session - Scene lifecycle")
-        
-        // Perform Branch configuration (shared logic)
-        configureBranchSDK()
-        
-        // Extract launch options from connectionOptions
-        var launchOptions: [UIApplication.LaunchOptionsKey: Any] = [:]
-        
-        // Handle URL contexts from connectionOptions
-        if let urlContext = connectionOptions?.urlContexts.first {
-            launchOptions[.url] = urlContext.url
+           LogUtils.debug(message: "Scene willConnectTo session - Scene lifecycle")
+
+    // Perform Branch configuration (shared logic)
+    configureBranchSDK()
+
+    // Forward any URLs directly to Branch
+    if let urlContexts = connectionOptions?.urlContexts, !urlContexts.isEmpty {
+        for urlContext in urlContexts {
             LogUtils.debug(message: "Scene connectionOptions URL: \(urlContext.url)")
+            Branch.getInstance().application(UIApplication.shared, open: urlContext.url, options: [:])
         }
-        
-        // Handle user activities from connectionOptions
-        if let userActivity = connectionOptions?.userActivities.first {
-            launchOptions[.userActivityType] = userActivity.activityType
-            LogUtils.debug(message: "Scene connectionOptions UserActivity: \(userActivity.activityType ?? "unknown")")
+    }
+
+    // Forward any userActivities directly to Branch
+    if let userActivities = connectionOptions?.userActivities, !userActivities.isEmpty {
+        for userActivity in userActivities {
+            LogUtils.debug(message: "Scene connectionOptions UserActivity: \(userActivity.activityType)")
+            Branch.getInstance().continue(userActivity)
         }
-        
-        // Initialize Branch session
-        initializeBranchSession(launchOptions: launchOptions)
-        
-        return true
+    }
+
+    return true
     }
     
     /// Tells the delegate to open one or more URLs.
@@ -230,16 +228,16 @@ public class FlutterBranchSdkPlugin: NSObject, FlutterPlugin, FlutterStreamHandl
         openURLContexts URLContexts: Set<UIOpenURLContext>
     ) -> Bool {
         LogUtils.debug(message: "Scene openURLContexts - Scene lifecycle")
-        
-        var handled = false
-        for urlContext in URLContexts {
-            LogUtils.debug(message: "Scene opening URL: \(urlContext.url)")
-            // Branch handles URL opening
-            if Branch.getInstance().application(UIApplication.shared, open: urlContext.url, options: [:]) {
-                handled = true
-            }
+
+    var handled = false
+    for urlContext in URLContexts {
+        LogUtils.debug(message: "Scene opening URL: \(urlContext.url)")
+        // Branch handles URL opening
+        if Branch.getInstance().application(UIApplication.shared, open: urlContext.url, options: [:]) {
+            handled = true
         }
-        return handled
+    }
+    return handled
     }
     
     /// Tells the delegate to handle the specified Handoff-related activity.
